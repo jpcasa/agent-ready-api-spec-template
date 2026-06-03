@@ -1,0 +1,528 @@
+openapi: 3.1.0
+info:
+  title: Agent-Ready Projects API
+  version: 0.1.0
+  summary: A template API spec designed for reliable AI agent usage.
+  description: >
+    This sample Projects API demonstrates agent-ready API patterns:
+    stable operation IDs, explicit auth, typed parameters, examples,
+    pagination, structured errors, rate limits, side-effect labeling,
+    and retry guidance.
+  contact:
+    name: API Support
+    email: api-support@example.com
+  termsOfService: https://example.com/terms
+servers:
+  - url: https://api.example.com/v1
+    description: Production
+  - url: https://staging-api.example.com/v1
+    description: Staging
+tags:
+  - name: Health
+    description: API health and availability checks.
+  - name: Projects
+    description: Project records and project lifecycle operations.
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      tags:
+        - Health
+      summary: Check API health
+      description: >
+        Returns the current API status. Agents should call this endpoint before
+        a multi-step workflow if they need to confirm availability.
+      security: []
+      responses:
+        "200":
+          description: API is healthy.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              examples:
+                healthy:
+                  value:
+                    status: ok
+                    version: 0.1.0
+                    checked_at: "2026-06-03T12:00:00Z"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /projects:
+    get:
+      operationId: listProjects
+      tags:
+        - Projects
+      summary: List projects
+      description: >
+        Returns paginated projects visible to the authenticated user. Agents
+        should use the `cursor` response value to continue pagination.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - name: status
+          in: query
+          description: Filter projects by lifecycle status.
+          required: false
+          schema:
+            type: string
+            enum:
+              - active
+              - archived
+      responses:
+        "200":
+          description: A paginated list of projects.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectListResponse"
+              examples:
+                activeProjects:
+                  value:
+                    data:
+                      - id: prj_01HX4S6D5TE5N6AJY5Q8G9KQ1A
+                        name: Website redesign
+                        status: active
+                        created_at: "2026-06-03T12:00:00Z"
+                        updated_at: "2026-06-03T12:30:00Z"
+                    pagination:
+                      next_cursor: null
+                      has_more: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    post:
+      operationId: createProject
+      tags:
+        - Projects
+      summary: Create a project
+      description: >
+        Creates a new project for the authenticated user. This operation has
+        a persistent side effect: a project record is created.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProjectRequest"
+            examples:
+              default:
+                value:
+                  name: Website redesign
+                  description: Redesign the marketing site and resource library.
+      responses:
+        "201":
+          description: Project created.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+              examples:
+                created:
+                  value:
+                    data:
+                      id: prj_01HX4S6D5TE5N6AJY5Q8G9KQ1A
+                      name: Website redesign
+                      description: Redesign the marketing site and resource library.
+                      status: active
+                      created_at: "2026-06-03T12:00:00Z"
+                      updated_at: "2026-06-03T12:00:00Z"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /projects/{projectId}:
+    get:
+      operationId: getProject
+      tags:
+        - Projects
+      summary: Get a project
+      description: Returns a single project by ID.
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      responses:
+        "200":
+          description: Project found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    patch:
+      operationId: updateProject
+      tags:
+        - Projects
+      summary: Update a project
+      description: >
+        Updates project fields. This operation has a persistent side effect:
+        the project record is changed.
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProjectRequest"
+            examples:
+              rename:
+                value:
+                  name: Website redesign v2
+      responses:
+        "200":
+          description: Project updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /projects/{projectId}/archive:
+    post:
+      operationId: archiveProject
+      tags:
+        - Projects
+      summary: Archive a project
+      description: >
+        Archives a project and hides it from active project lists. This is a
+        persistent side effect. Agents should ask for confirmation before
+        calling this operation in a production environment.
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      responses:
+        "200":
+          description: Project archived.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Project is already archived.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                alreadyArchived:
+                  value:
+                    error:
+                      code: conflict
+                      message: Project is already archived.
+                      retryable: false
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: API key
+      description: >
+        Send an API token in the Authorization header:
+        `Authorization: Bearer <token>`.
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      description: Maximum number of records to return. Defaults to 20.
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      description: Cursor returned from a previous list response.
+      required: false
+      schema:
+        type: string
+        nullable: true
+    ProjectId:
+      name: projectId
+      in: path
+      description: Stable project ID.
+      required: true
+      schema:
+        type: string
+        pattern: "^prj_[A-Z0-9]{26}$"
+      example: prj_01HX4S6D5TE5N6AJY5Q8G9KQ1A
+  headers:
+    XRequestId:
+      description: Unique request ID for support and debugging.
+      schema:
+        type: string
+    XRateLimitLimit:
+      description: Maximum requests allowed in the current window.
+      schema:
+        type: integer
+    XRateLimitRemaining:
+      description: Requests remaining in the current window.
+      schema:
+        type: integer
+    RetryAfter:
+      description: Seconds until the client should retry.
+      schema:
+        type: integer
+  responses:
+    Unauthorized:
+      description: Missing, expired, or invalid API token.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            missingToken:
+              value:
+                error:
+                  code: unauthorized
+                  message: A valid bearer token is required.
+                  retryable: false
+    ValidationError:
+      description: Request validation failed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            invalidName:
+              value:
+                error:
+                  code: validation_failed
+                  message: The request body is invalid.
+                  details:
+                    - field: name
+                      issue: Name is required.
+                  retryable: false
+    NotFound:
+      description: Requested resource was not found.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            projectMissing:
+              value:
+                error:
+                  code: not_found
+                  message: Project was not found.
+                  retryable: false
+    RateLimited:
+      description: Too many requests.
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            limitReached:
+              value:
+                error:
+                  code: rate_limited
+                  message: Retry after the number of seconds in the Retry-After header.
+                  retryable: true
+    InternalServerError:
+      description: Internal server error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            serverError:
+              value:
+                error:
+                  code: internal_error
+                  message: Something went wrong. Retry later or contact support with X-Request-Id.
+                  retryable: true
+    ServiceUnavailable:
+      description: Service temporarily unavailable.
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+  schemas:
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - version
+        - checked_at
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+            - degraded
+        version:
+          type: string
+        checked_at:
+          type: string
+          format: date-time
+    Project:
+      type: object
+      required:
+        - id
+        - name
+        - status
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          description: Stable project ID.
+          example: prj_01HX4S6D5TE5N6AJY5Q8G9KQ1A
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum:
+            - active
+            - archived
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    CreateProjectRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 500
+          nullable: true
+    UpdateProjectRequest:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 500
+          nullable: true
+    ProjectResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/Project"
+    ProjectListResponse:
+      type: object
+      required:
+        - data
+        - pagination
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Project"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+    Pagination:
+      type: object
+      required:
+        - next_cursor
+        - has_more
+      properties:
+        next_cursor:
+          type: string
+          nullable: true
+        has_more:
+          type: boolean
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+            - retryable
+          properties:
+            code:
+              type: string
+              description: Machine-readable error code.
+            message:
+              type: string
+              description: Human-readable error message.
+            details:
+              type: array
+              items:
+                type: object
+                required:
+                  - field
+                  - issue
+                properties:
+                  field:
+                    type: string
+                  issue:
+                    type: string
+            retryable:
+              type: boolean
+              description: Whether the client can retry without changing the request.

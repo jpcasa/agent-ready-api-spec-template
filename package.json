@@ -1,0 +1,19 @@
+{
+  "name": "agent-ready-api-spec-template",
+  "version": "0.1.0",
+  "description": "An OpenAPI and Postman starter template for APIs that AI agents can discover, call, and recover from safely.",
+  "type": "module",
+  "private": false,
+  "scripts": {
+    "check": "node scripts/check.mjs"
+  },
+  "keywords": [
+    "openapi",
+    "postman",
+    "ai-agents",
+    "api-design",
+    "agent-ready"
+  ],
+  "author": "Juan Pablo Casabianca",
+  "license": "MIT"
+}
